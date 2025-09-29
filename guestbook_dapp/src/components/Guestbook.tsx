@@ -43,16 +43,12 @@ export function Guestbook({ refreshKey = 0, onMessageSuccess }: GuestbookProps) 
         const guestbookObject = await client.getObject({
           id: GUESTBOOK_ID,
           options: {
-            showContent: true, //sa primim si fields are obj
+            showContent: true,
           },
         });
 
-        console.log(guestbookObject)
-
         if (guestbookObject.data?.content && 'fields' in guestbookObject.data.content) {
           const fields = guestbookObject.data.content.fields as Record<string, unknown>;
-
-
           const messages =
             (fields.messages as Array<{
               fields: { author: string; content: number[] };
@@ -68,19 +64,6 @@ export function Guestbook({ refreshKey = 0, onMessageSuccess }: GuestbookProps) 
               .reverse(),
             numberOfMessages: String(fields.no_of_messages || "0"),
           });
-
-          // const messages = fields.messages as Array<{
-          //   fields: { author: string; content: string }
-          // }> || [];
-
-          // setGuestbookStats({
-          //   messages: messages.map(msg => ({
-          //     sender: msg.fields.author,
-          //     content: new TextDecoder().decode(new Uint16Array(msg.fields.content.split(',').map((byte: string) => parseInt(byte, 10))))
-          //   })).reverse(),
-          //   numberOfMessages: String(fields.no_of_messages || '0'),
-          // });
-          //npm run dev
         }
       } catch (error) {
         console.error('Error fetching guestbook:', error);
@@ -105,41 +88,37 @@ export function Guestbook({ refreshKey = 0, onMessageSuccess }: GuestbookProps) 
 
     try {
       const tx = new Transaction();
-      tx.setGasBudget(10000000)
+      // tx.setGasBudget(10000000);
 
       const messageBytes = new TextEncoder().encode(messageContent.trim());
 
       const [message] = tx.moveCall({
         target: `${PACKAGE_ID}::guestbook::create_message`,
-        arguments: [
-          tx.pure.vector('u8', messageBytes),
-        ],
+        arguments: [tx.pure.vector("u8", messageBytes)],
       });
 
       tx.moveCall({
         target: `${PACKAGE_ID}::guestbook::post_message`,
-        arguments: [
-          message, // message first! ordinea conteaza, logic
-          tx.object(GUESTBOOK_ID),
-        ],
+        arguments: [message, tx.object(GUESTBOOK_ID)],
       });
 
       await executeSponsoredTransaction(tx, {
-        onSuccess: (result) => {
-          console.log('Message posted successfully:', result);
-          alert('Message posted successfully! (Gas-free transaction)');
-          setMessageContent('');
+        onSuccess: result => {
+          console.log("Message posted successfully:", result);
+          alert("Message posted successfully! (Gas-free transaction)");
+          setMessageContent("");
           onMessageSuccess?.();
         },
-        onError: (error) => {
-          console.error('Error posting message:', error);
-          const errorMessage = error instanceof Error ? error.message : String(error);
+        onError: error => {
+          console.error("Error posting message:", error);
+          const errorMessage =
+            error instanceof Error ? error.message : String(error);
           alert(`Error posting message: ${errorMessage}`);
         },
       });
     } catch (error) {
-      console.error('Error creating message transaction:', error);
-      alert('Error creating transaction. Please try again.');
+      console.error("Error creating message transaction:", error);
+      alert("Error creating transaction. Please try again.");
     }
   };
 
